@@ -1,25 +1,55 @@
 package com.bloxy.game
 
-import android.os.Build
 import android.os.Bundle
-import android.view.View
-import android.view.WindowInsets
-import android.view.WindowInsetsController
+import android.os.Process
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
+import kotlin.system.exitProcess
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var gameView: GameView
+    private var gameView: GameView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val crashFile = File(filesDir, "last_crash.txt")
+        Thread.setDefaultUncaughtExceptionHandler { _, e ->
+            try {
+                crashFile.writeText(e.stackTraceToString())
+            } catch (_: Exception) {
+            }
+            Process.killProcess(Process.myPid())
+            exitProcess(10)
+        }
+
+        // If the last run crashed, show the error instead of starting the game.
+        if (crashFile.exists()) {
+            val report = crashFile.readText()
+            crashFile.delete()
+            val tv = TextView(this).apply {
+                text = "Bloxy crashed last time. Screenshot this:\n\n$report"
+                textSize = 12f
+                setTextIsSelectable(true)
+                setPadding(24, 48, 24, 24)
+            }
+            setContentView(ScrollView(this).apply { addView(tv) })
+            return
+        }
+
+        val view = GameView(this)
+        gameView = view
+        setContentView(view)
         hideSystemBars()
-        gameView = GameView(this)
-        setContentView(gameView)
     }
 
     override fun onPause() {
-        gameView.autosaveNow()
+        gameView?.autosaveNow()
         super.onPause()
     }
 
@@ -33,24 +63,16 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus) hideSystemBars()
     }
 
-    /** Immersive fullscreen so the touch controls get the whole screen. */
+    /** Immersive fullscreen. Only called once the content view exists. */
     private fun hideSystemBars() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-            window.insetsController?.let {
-                it.hide(WindowInsets.Type.systemBars())
-                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                )
+        if (gameView == null) return
+        try {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            val c = WindowCompat.getInsetsController(window, window.decorView)
+            c.hide(WindowInsetsCompat.Type.systemBars())
+            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } catch (_: Exception) {
+            // Fullscreen is cosmetic; never crash over it.
         }
     }
 }
