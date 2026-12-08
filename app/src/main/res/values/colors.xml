@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bloxy_sky">#FF7EC8F0</color>
+    <color name="bloxy_hud_bg">#AA101010</color>
+    <color name="bloxy_hud_fg">#FFFFFFFF</color>
+    <color name="bloxy_hotbar_sel">#FFFFD54F</color>
+    <color name="ic_launcher_background">#FF5D8A3A</color>
+</resources>
